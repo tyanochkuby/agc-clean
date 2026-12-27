@@ -19,12 +19,18 @@ AGC is BigKaka's modification of Google's Pixel Camera. This project is not affi
 | No lost photos in quick series | Starts a photo only when there is room for its frames. Without this, a photo in a quick series can end up without frames and fail. |
 | Fix crash in long series | Skips one photo when memory runs out, instead of closing the app and losing the queue. |
 | Faster series ⚡ | Merges 5 frames instead of up to 11 for photos taken within 3 seconds of the last one. Adds slight grain in dark areas. |
-| Finish photos on the GPU ⚡ | Moves the slowest processing steps from the CPU to the graphics chip. |
+| Finish photos on the GPU ⚡ | Moves the slowest processing steps from the CPU to the graphics chip, and reuses image memory between photos. Works best with 1-2 GB of free memory, see below. |
 | Save photos as HEIC ⚡ | Saves smaller files faster with the phone's video encoder. Portraits stay JPEG. |
 | Preview of an unfinished photo | Lets the gallery show a photo that is still being processed, see below. |
 | Open photos from the lock screen | Opens photos you just took while the phone is locked. Google Photos keeps older ones hidden until you unlock. |
 | Quick access controls | Shows brightness and shadow sliders after a tap on the viewfinder. Google built this into 9.6 but kept it hidden. |
 | Install next to AGC | Installs as its own app named Camera (Clean). |
+
+### Free memory
+
+In a series, the camera needs about 2 GB for itself. "Finish photos on the GPU" also keeps the memory of finished images for about a second, so the next photo can use it again. That only helps if the phone has memory to spare. With little left, Android closes other apps, and a long series can slow down or lose a photo.
+
+On our Pixel 9, Google's on-device AI (the app "Android AICore", `com.google.android.aicore`) was using about 2 GB, and we tested the camera's speed with it turned off. You can do the same in Settings > Apps > Android AICore > Disable. Features that run Gemini Nano on the phone, such as summaries in Recorder, then stop working until you turn it on again.
 
 ## Google Photos patches
 

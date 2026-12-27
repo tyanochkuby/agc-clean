@@ -120,7 +120,7 @@ private val gpuLibraryPatch = patch {
 @Suppress("unused")
 val gpuPatch = patch(
     name = "Finish photos on the GPU",
-    description = "Moves the slowest processing steps from the CPU to the graphics chip. Falls back to the CPU if that fails. $TESTED_ON",
+    description = "Moves the slowest processing steps from the CPU to the graphics chip and reuses image memory between photos. Works best with 1-2 GB of free memory, see the README. Falls back to the CPU if the graphics chip fails. $TESTED_ON",
     default = true,
 ) {
     compatibleWith(AGC)
