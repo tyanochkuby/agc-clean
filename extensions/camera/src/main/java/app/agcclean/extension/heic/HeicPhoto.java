@@ -10,23 +10,19 @@ import com.google.googlex.gcam.imageio.JpgHelper;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 /** Saves photos as HEIC with the phone's video encoder. The app calls `encode` instead of its JPEG encoder and `publish` before a photo shows up in the gallery. */
 public final class HeicPhoto {
-    private static final String TAG = "heicphoto";
+    static final String TAG = "heicphoto";
     /** The stand-in is this many times smaller per side. */
     private static final int REDUCTION = 4;
-    /** An open encoder makes the next photo faster but holds memory. */
-    private static final int KEEP_OPEN_SECONDS = 5;
 
-    private static final ScheduledThreadPoolExecutor closer = new ScheduledThreadPoolExecutor(1);
-    private static ScheduledFuture<?> closing;
-    private static HevcEncoder encoder;
+    private static final BackgroundEncoder encoder = new BackgroundEncoder();
 
-    /** Takes and returns the same as the app's JPEG encoder, but the JPEG is a stand-in with the photo behind it. Falls back to a normal JPEG. */
+    /**
+     * Takes and returns the same as the app's JPEG encoder, but the JPEG is a stand-in with a ticket for the photo behind it.
+     * The photo is compressed while the app already works on the next one. Falls back to a normal JPEG.
+     */
     public static byte[] encode(long view, long options, int rotation, float a, float b, float c, int d) {
         RgbView photo = new RgbView(view);
         if (photo.isPlainRgb() && photo.width % 2 == 0 && photo.height % 2 == 0) {
@@ -43,30 +39,21 @@ public final class HeicPhoto {
         return JpgHelper.encodeRgbToJpegAsByteArrayImpl(view, options, rotation, a, b, c, d);
     }
 
-    private static synchronized byte[] encode(RgbView photo, RgbView small, long options, int rotation, float a, float b, float c, int d) throws Exception {
+    private static byte[] encode(RgbView photo, RgbView small, long options, int rotation, float a, float b, float c, int d) throws Exception {
         long start = System.nanoTime();
-        if (closing != null) closing.cancel(false);
+        YuvPhoto pixels = encoder.emptyPhoto(photo.width, photo.height);
+        long waited = System.nanoTime();
+        byte[] jpeg;
         try {
-            if (encoder != null && (encoder.width != photo.width || encoder.height != photo.height)) close();
-            if (encoder == null) encoder = new HevcEncoder(photo.width, photo.height);
-            long opened = System.nanoTime();
-            byte[] picture = encoder.encode((luma, lumaStride, chroma, chromaStride) ->
-                split(photo.pixels, photo.rowStride, photo.width, photo.height, luma, lumaStride, chroma, chromaStride, small.pixels, small.rowStride));
-            long encoded = System.nanoTime();
-            byte[] jpeg = JpgHelper.encodeRgbToJpegAsByteArrayImpl(small.view, options, rotation, a, b, c, d);
-            byte[] standIn = HeicFile.standIn(jpeg, photo.width, photo.height, encoder.parameters(), picture);
-            Log.i(TAG, "encoded " + photo.width + "x" + photo.height + ", " + picture.length / 1000 + " kB, open " + ms(start, opened) + ", photo " + ms(opened, encoded) + ", stand-in " + ms(encoded, System.nanoTime()) + " ms");
-            closing = closer.schedule(HeicPhoto::close, KEEP_OPEN_SECONDS, TimeUnit.SECONDS);
-            return standIn;
-        } catch (Exception | LinkageError e) {
-            close();
+            split(photo.pixels, photo.rowStride, photo.width, photo.height, pixels.luma(), photo.width, pixels.chroma(), photo.width, small.pixels, small.rowStride);
+            jpeg = JpgHelper.encodeRgbToJpegAsByteArrayImpl(small.view, options, rotation, a, b, c, d);
+        } catch (RuntimeException | LinkageError e) {
+            encoder.giveBack(pixels);
             throw e;
         }
-    }
-
-    private static synchronized void close() {
-        if (encoder != null) encoder.close();
-        encoder = null;
+        byte[] standIn = HeicFile.standIn(jpeg, photo.width, photo.height, encoder.compress(pixels));
+        Log.i(TAG, "handed over " + photo.width + "x" + photo.height + ", waited " + ms(start, waited) + ", split and stand-in " + ms(waited, System.nanoTime()) + " ms");
+        return standIn;
     }
 
     /** Turns a finished stand-in into a HEIC file. Returns the name to publish it under, which stays the same for other files. */
@@ -77,7 +64,7 @@ public final class HeicPhoto {
             ByteBuffer content = ByteBuffer.allocate((int) file.getStatSize());
             var in = new FileInputStream(file.getFileDescriptor()).getChannel();
             while (content.hasRemaining() && in.read(content, content.position()) > 0) { }
-            byte[] heic = HeicFile.convert(content.array());
+            byte[] heic = HeicFile.convert(content.array(), encoder::result);
             if (heic == null) return name;
             var out = new FileOutputStream(file.getFileDescriptor()).getChannel();
             ByteBuffer rest = ByteBuffer.wrap(heic);
@@ -86,14 +73,14 @@ public final class HeicPhoto {
             Log.i(TAG, "published " + heic.length / 1000 + " kB in " + ms(start, System.nanoTime()) + " ms");
             return name.substring(0, name.length() - 3) + "heic";
         } catch (Exception e) {
-            Log.e(TAG, "publishing failed, the file keeps a small JPEG with the photo behind it", e);
+            Log.e(TAG, "publishing failed, the file stays a small JPEG", e);
             return name;
         }
     }
 
     public static boolean isHeic(String name) { return name.endsWith(".heic"); }
 
-    private static long ms(long from, long to) { return (to - from) / 1_000_000; }
+    static long ms(long from, long to) { return (to - from) / 1_000_000; }
 
     /** Writes an RGB image as brightness and half-size colour, and a smaller copy of it. In libgpusteps.so. */
     private static native void split(long rgb, int rowStride, int width, int height, ByteBuffer luma, int lumaStride, ByteBuffer chroma, int chromaStride, long small, int smallStride);

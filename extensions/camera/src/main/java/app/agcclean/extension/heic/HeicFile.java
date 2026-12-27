@@ -10,29 +10,29 @@ import java.util.TreeMap;
 
 /**
  * Turns a stand-in JPEG into a HEIC photo. The stand-in is what the app handles until it publishes the photo: a small JPEG with all metadata,
- * the photo as HEVC behind it, and for a Motion Photo the video behind that.
+ * the ticket for the compressed photo behind it, and for a Motion Photo the video behind that.
  */
 final class HeicFile {
-    private static final byte[] MARK = "AGC HEVC photo 1".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MARK = "AGC HEVC photo 2".getBytes(StandardCharsets.US_ASCII);
     private static final String EXIF = "Exif\0\0", XMP = "http://ns.adobe.com/xap/1.0/\0", PROFILE = "ICC_PROFILE\0";
     private static final int VPS = 32, SPS = 33, PPS = 34, FIRST_NOT_PICTURE = 32;
     private static final int VIDEO_BOX_HEADER = 8;
 
-    /** Both HEVC parts are as the encoder returns them, with start codes. */
-    static byte[] standIn(byte[] smallJpeg, int width, int height, byte[] parameters, byte[] picture) {
-        return ByteBuffer.allocate(smallJpeg.length + MARK.length + 16 + parameters.length + picture.length).put(smallJpeg).put(MARK)
-            .putInt(width).putInt(height).putInt(parameters.length).putInt(picture.length).put(parameters).put(picture).array();
+    /** Hands out the compressed photo for a ticket. */
+    interface Pictures { HevcPicture get(int ticket) throws Exception; }
+
+    static byte[] standIn(byte[] smallJpeg, int width, int height, int ticket) {
+        return ByteBuffer.allocate(smallJpeg.length + MARK.length + 12).put(smallJpeg).put(MARK).putInt(width).putInt(height).putInt(ticket).array();
     }
 
     /** The HEIC photo, or null if the file isn't a stand-in. */
-    static byte[] convert(byte[] file) {
+    static byte[] convert(byte[] file, Pictures pictures) throws Exception {
         int mark = file.length > 2 && (file[0] & 255) == 0xff && (file[1] & 255) == 0xd8 ? find(file, MARK, 0) : -1;
         if (mark < 0) return null;
         ByteBuffer photo = ByteBuffer.wrap(file);
         photo.position(mark + MARK.length);
         int width = photo.getInt(), height = photo.getInt();
-        byte[] parameters = new byte[photo.getInt()], picture = new byte[photo.getInt()];
-        photo.get(parameters).get(picture);
+        HevcPicture picture = pictures.get(photo.getInt());
         byte[] video = new byte[photo.remaining()];
         photo.get(video);
 
@@ -40,12 +40,12 @@ final class HeicFile {
         if (exif != null) exif = withSize(exif, width, height);
         int turns = exif == null ? 0 : quarterTurnsLeft(exif);
         List<Item> items = new ArrayList<>();
-        items.add(new Item("hvc1", new byte[0], lengthPrefixed(picture)));
+        items.add(new Item("hvc1", new byte[0], lengthPrefixed(picture.data)));
         if (exif != null) items.add(new Item("Exif", new byte[0], join(int32(EXIF.length()), text(EXIF), exif)));
         if (xmp != null) items.add(new Item("mime", text("application/rdf+xml\0"), text(adaptXmp(new String(xmp, StandardCharsets.UTF_8)))));
 
         byte[] type = box("ftyp", text("heic"), int32(0), text("mif1"), text("heic"));
-        byte[] properties = properties(width, height, parameters, profile == null ? null : from(profile, 2), turns);
+        byte[] properties = properties(width, height, picture.parameters, profile == null ? null : from(profile, 2), turns);
         int dataStart = type.length + meta(items, properties, 0).length + 8;
         byte[] heic = join(type, meta(items, properties, dataStart), box("mdat", contents(items)));
         return video.length == 0 ? heic : join(heic, box("mpvd", video));

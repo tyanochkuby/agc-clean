@@ -14,9 +14,6 @@ final class HevcEncoder implements AutoCloseable {
     private static final int COMPRESSION = 10;
     private static final long TIMEOUT_US = 3_000_000;
 
-    /** Writes a picture into the encoder's memory. */
-    interface Source { void write(ByteBuffer luma, int lumaStride, ByteBuffer chroma, int chromaStride); }
-
     final int width, height;
     private final MediaCodec codec;
     private byte[] parameters;
@@ -44,18 +41,29 @@ final class HevcEncoder implements AutoCloseable {
         }
     }
 
-    /** The picture with start codes. After it, `parameters` has what a decoder needs to know first. */
-    byte[] encode(Source source) {
+    HevcPicture encode(YuvPhoto photo) {
         int slot = codec.dequeueInputBuffer(TIMEOUT_US);
         Image input = codec.getInputImage(slot);
         Image.Plane luma = input.getPlanes()[0], chroma = input.getPlanes()[1];
         if (luma.getPixelStride() != 1 || chroma.getPixelStride() != 2) throw new IllegalStateException("unfamiliar picture layout");
-        source.write(luma.getBuffer(), luma.getRowStride(), chroma.getBuffer(), chroma.getRowStride());
+        copyRows(photo.luma(), luma);
+        copyRows(photo.chroma(), chroma);
+        // The buffer of the blue plane ends before the very last red difference, which only the red plane reaches.
+        ByteBuffer red = input.getPlanes()[2].getBuffer(), last = photo.chroma();
+        red.put(red.capacity() - 1, last.get(last.capacity() - 1));
         codec.queueInputBuffer(slot, 0, width * height * 3 / 2, pictures++ * 33_333, 0);
-        return read();
+        byte[] picture = read();
+        return new HevcPicture(parameters, picture);
     }
 
-    byte[] parameters() { return parameters; }
+    private void copyRows(ByteBuffer from, Image.Plane to) {
+        ByteBuffer target = to.getBuffer();
+        for (int row = 0; row < from.capacity() / width; row++) {
+            target.position(row * to.getRowStride());
+            from.limit(row * width + Math.min(width, target.remaining())).position(row * width);
+            target.put(from);
+        }
+    }
 
     private byte[] read() {
         ByteArrayOutputStream picture = new ByteArrayOutputStream();

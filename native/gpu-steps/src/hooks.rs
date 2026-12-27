@@ -16,6 +16,10 @@ const JNI_VERSION_1_6: i32 = 0x0001_0006;
 const LAUNCH: Duration = Duration::from_secs(1);
 /// All but resolve and the grey images: in a series, copying their images makes merging slower than on the CPU.
 const DEFAULT_STEPS: u32 = 39;
+/// `mallopt` option M_CACHE_SIZE_MAX. Android keeps freed blocks up to this size for about a second, so the next photo can reuse them.
+/// The camera library sets 32 MB, but a full image takes 75, and getting that much new memory takes longer than filling it.
+const LARGEST_KEPT_BLOCK: i32 = -201;
+const IMAGE_MEMORY: i32 = 96 << 20;
 const LENDING: u32 = 64;
 const CURVE: u32 = 32;
 
@@ -50,6 +54,7 @@ extern "C" {
     pub fn mmap(address: *mut c_void, length: usize, protection: i32, flags: i32, file: i32, offset: i64) -> *mut c_void;
     fn mprotect(address: *mut c_void, length: usize, protection: i32) -> i32;
     fn __android_log_write(priority: i32, tag: *const c_char, text: *const c_char) -> i32;
+    fn mallopt(option: i32, value: i32) -> i32;
     fn __system_property_get(name: *const c_char, value: *mut c_char) -> i32;
 }
 
@@ -80,6 +85,7 @@ pub fn redirect_steps(switches: u32) {
         if let Some(base) = library_base() { break base }
         thread::sleep(Duration::from_millis(100));
     };
+    log(&format!("image memory reused: {}", unsafe { mallopt(LARGEST_KEPT_BLOCK, IMAGE_MEMORY) } == 1));
     for hook in HOOKS.iter().filter(|hook| hook.switch & switches != 0) {
         log(&format!("{} redirected: {}", hook.name, unsafe { redirect(base + hook.address, hook) }));
     }
