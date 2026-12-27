@@ -7,7 +7,7 @@ AGC is BigKaka's modification of Google's Pixel Camera. This project is not affi
 > [!WARNING]
 > Use this at your own risk. It only works with **AGC 9.6.19 V5.0** (`com.agc.gcam96`), and it was developed for a **Pixel 9**. The patches marked with ⚡ replace parts of the camera's processing. They are on by default and fall back to the app's own code when they can, but nobody has tried them on other phones. If photos look wrong or the app closes, turn those off first.
 
-## Patches
+## Camera patches
 
 | Patch | What it does |
 |---|---|
@@ -23,13 +23,23 @@ AGC is BigKaka's modification of Google's Pixel Camera. This project is not affi
 | Preview of an unfinished photo | Lets the gallery show a photo that is still being processed, see below. |
 | Install next to AGC | Installs as its own app named AGC Clean. |
 
+## Google Photos patches
+
+For Google Photos 8.2.1.1030128190, on by default.
+
+| Patch | What it does |
+|---|---|
+| Fast HEIC opening | Decodes HEIC photos once, with the phone's video decoder, and makes every size Photos asks for from that picture. |
+| Preview of unfinished AGC Clean photos | Shows a photo while the camera is still processing it, instead of a black screen. Needs AGC Clean with "Install next to AGC" on. |
+| Skip trash confirmation | Moves photos to the trash without asking first. They can still be restored. |
+
+Photos also needs a patch set that lets a modified copy sign in, such as De-Vanced with its "MicroG support". Select both sources when patching.
+
 ## Use
 
 1. Add `https://github.com/tyanochkuby/agc-clean` to Morphe Manager as a patch source.
 2. Patch the original AGC 9.6.19 V5.0 APK, package `com.agc.gcam96`.
 3. Choose the look: save any AGC 9.6 config as `Download/AGC.9.6/configs/Natural.agc` and allow the app "All files access". No config is included, because they belong to their authors. "Stock look" removes the menu for changing AGC's settings, so the config is the only way to change them.
-
-Google Photos only asks Google's own camera for a preview, so it shows a black screen until a photo from AGC Clean is finished. The patch "Preview of unfinished AGC Clean photos" for Google Photos, in [this fork of De-Vanced](https://github.com/tyanochkuby/De-Vanced/tree/photos-heic-and-trash), fixes that. It needs AGC Clean with "Install next to AGC" on.
 
 ## Build
 
@@ -45,6 +55,7 @@ The two native libraries are included in `patches/src/main/resources/native`. To
 
 - `patches`: the changes to the app.
 - `extensions/camera`: Java code that the patches add. `stub` holds the app's own classes to compile against.
+- `extensions/photos`: Java code added to Google Photos.
 - `native/series-frames`: merges fewer frames in a fast series.
 - `native/gpu-steps`: the finishing steps in OpenCL, and the hooks that put them in place of the app's own. Each hook checks the code it replaces and does nothing if it differs.
 
