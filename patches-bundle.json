@@ -1,0 +1,7 @@
+{
+  "created_at": "2026-12-27T10:00:00",
+  "description": "First release, for AGC 9.6.19 V5.0. Developed and tested on a Pixel 9 only, use it at your own risk. The README lists the patches.",
+  "download_url": "https://github.com/tyanochkuby/agc-clean/releases/download/v0.1.0/patches-0.1.0.mpp",
+  "signature_download_url": "",
+  "version": "0.1.0"
+}
