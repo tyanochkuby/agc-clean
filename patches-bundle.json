@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-27T10:00:00",
-  "description": "First release, for AGC 9.6.19 V5.0. Developed and tested on a Pixel 9 only, use it at your own risk. The README lists the patches.",
-  "download_url": "https://github.com/tyanochkuby/agc-clean/releases/download/v0.1.0/patches-0.1.0.mpp",
+  "created_at": "2026-12-27T17:35:00",
+  "description": "Adds patches for Google Photos 8.2.1: fast HEIC opening, previews of unfinished AGC Clean photos and no trash confirmation. Fixes a camera crash at launch. Developed and tested on a Pixel 9 only, use it at your own risk.",
+  "download_url": "https://github.com/tyanochkuby/agc-clean/releases/download/v0.2.0/patches-0.2.0.mpp",
   "signature_download_url": "",
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
