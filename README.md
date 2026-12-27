@@ -21,6 +21,7 @@ AGC is BigKaka's modification of Google's Pixel Camera. This project is not affi
 | Finish photos on the GPU ⚡ | Moves the slowest processing steps from the CPU to the graphics chip. |
 | Save photos as HEIC ⚡ | Saves smaller files faster with the phone's video encoder. Portraits stay JPEG. |
 | Preview of an unfinished photo | Lets the gallery show a photo that is still being processed, see below. |
+| Open photos from the lock screen | Opens photos you just took while the phone is locked. Google Photos keeps older ones hidden until you unlock. |
 | Install next to AGC | Installs as its own app named AGC Clean. |
 
 ## Google Photos patches
