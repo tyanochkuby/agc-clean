@@ -33,8 +33,11 @@ For Google Photos 8.2.1.1030128190, on by default.
 | Fast HEIC opening | Decodes HEIC photos once, with the phone's video decoder, and makes every size Photos asks for from that picture. |
 | Preview of unfinished AGC Clean photos | Shows a photo while the camera is still processing it, instead of a black screen. Needs AGC Clean with "Install next to AGC" on. |
 | Skip trash confirmation | Moves photos to the trash without asking first. They can still be restored. |
+| MicroG support | Lets the patched app sign in without root, and installs it next to the original. Needs [MicroG](https://github.com/ReVanced/GmsCore) older than 8.0 (`app.revanced.android.gms`). |
+| Fix selected account persistence | Keeps the chosen account after a restart. |
+| Spoof features | Presents the phone to Google Photos as a Pixel XL, whose backups get unlimited storage. |
 
-Photos also needs a patch set that lets a modified copy sign in, such as De-Vanced with its "MicroG support". Select both sources when patching.
+Android has a confirmation of its own, "Allow Photos to move this photo to trash?". To stop it, turn on Photos in Settings > Apps > Special app access > Media management apps.
 
 ## Use
 
@@ -57,8 +60,13 @@ The two native libraries are included in `patches/src/main/resources/native`. To
 - `patches`: the changes to the app.
 - `extensions/camera`: Java code that the patches add. `stub` holds the app's own classes to compile against.
 - `extensions/photos`: Java code added to Google Photos.
+- `extensions/microg`: Java code for signing in through MicroG, from De-Vanced.
 - `native/series-frames`: merges fewer frames in a fast series.
 - `native/gpu-steps`: the finishing steps in OpenCL, and the hooks that put them in place of the app's own. Each hook checks the code it replaces and does nothing if it differs.
+
+## Credits
+
+"MicroG support", "Fix selected account persistence" and "Spoof features" come from [De-Vanced](https://github.com/RookieEnough/De-Vanced), which builds on the work of [ReVanced](https://gitlab.com/ReVanced/revanced-patches) and Morphe.
 
 ## License
 
