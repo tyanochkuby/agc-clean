@@ -19,17 +19,16 @@ val silentShutterPatch = patch(
 
     execute {
         method("Lmhm;", "g", "I", "F").apply {
-            val play = indexOfCall("Lmhm;", "b")
             addInstructions(
-                play,
+                0,
                 """
-                    iget-object v1, p0, Lmhm;->f:Landroid/content/Context;
-                    invoke-static { v1 }, $EXTENSION_PACKAGE/Ringer;->isOn(Landroid/content/Context;)Z
-                    move-result v1
-                    if-nez v1, :play
+                    iget-object v0, p0, Lmhm;->f:Landroid/content/Context;
+                    invoke-static { v0 }, $EXTENSION_PACKAGE/Ringer;->isOn(Landroid/content/Context;)Z
+                    move-result v0
+                    if-nez v0, :play
                     return-void
                 """,
-                ExternalLabel("play", instructions[play]),
+                ExternalLabel("play", instructions[0]),
             )
         }
     }

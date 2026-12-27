@@ -20,13 +20,16 @@ AGC is BigKaka's modification of Google's Pixel Camera. This project is not affi
 | Faster series ⚡ | Merges 5 frames instead of up to 11 for photos taken within 3 seconds of the last one. Adds slight grain in dark areas. |
 | Finish photos on the GPU ⚡ | Moves the slowest processing steps from the CPU to the graphics chip. |
 | Save photos as HEIC ⚡ | Saves smaller files faster with the phone's video encoder. Portraits stay JPEG. |
+| Preview of an unfinished photo | Lets the gallery show a photo that is still being processed, see below. |
 | Install next to AGC | Installs as its own app named AGC Clean. |
 
 ## Use
 
-1. Build the patches file, see below, and add it to Morphe Manager as a patch source.
+1. Add `https://github.com/tyanochkuby/agc-clean` to Morphe Manager as a patch source.
 2. Patch the original AGC 9.6.19 V5.0 APK, package `com.agc.gcam96`.
 3. Choose the look: save any AGC 9.6 config as `Download/AGC.9.6/configs/Natural.agc` and allow the app "All files access". No config is included, because they belong to their authors. "Stock look" removes the menu for changing AGC's settings, so the config is the only way to change them.
+
+Google Photos only asks Google's own camera for a preview, so it shows a black screen until a photo from AGC Clean is finished. The patch "Preview of unfinished AGC Clean photos" for Google Photos, in [this fork of De-Vanced](https://github.com/tyanochkuby/De-Vanced/tree/photos-heic-and-trash), fixes that. It needs AGC Clean with "Install next to AGC" on.
 
 ## Build
 
