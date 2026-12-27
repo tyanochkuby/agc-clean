@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-27T21:45:56",
-  "description": "Brightness and shadow sliders after a tap on the viewfinder, and the camera app is now named Camera (Clean). For AGC 9.6.19 V5.0 and Google Photos 8.2.1. Developed and tested on a Pixel 9 only, use it at your own risk.",
-  "download_url": "https://github.com/tyanochkuby/agc-clean/releases/download/v0.4.0/patches-0.4.0.mpp",
+  "created_at": "2026-12-27T22:20:40",
+  "description": "Fixes photos lost in quick series, and remembers several early shutter presses. For AGC 9.6.19 V5.0 and Google Photos 8.2.1. Developed and tested on a Pixel 9 only, use it at your own risk.",
+  "download_url": "https://github.com/tyanochkuby/agc-clean/releases/download/v0.4.1/patches-0.4.1.mpp",
   "signature_download_url": "",
-  "version": "0.4.0"
+  "version": "0.4.1"
 }
