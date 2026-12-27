@@ -4,15 +4,16 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.patch.patch
 
-private open class TrashFingerprint(marker: String) : Fingerprint(
+/** Photos has an old and a new version of the method that asks. The new one takes a fourth boolean. */
+private open class AskBeforeTrashingFingerprint(booleans: Int) : Fingerprint(
     returnType = "V",
-    parameters = listOf("L", "L", "Z", "Z", "Z"),
-    strings = listOf("confirm_move_to_trash", marker),
+    parameters = listOf("L", "L") + List(booleans) { "Z" },
+    strings = listOf("confirm_move_to_trash"),
 )
 
-private object TrashOrDeleteEverywhereFingerprint : TrashFingerprint("delete_everywhere")
+private object OldAskBeforeTrashingFingerprint : AskBeforeTrashingFingerprint(3)
 
-private object TrashSelectedMediaFingerprint : TrashFingerprint("selected_media")
+private object NewAskBeforeTrashingFingerprint : AskBeforeTrashingFingerprint(4)
 
 @Suppress("unused")
 val skipTrashConfirmationPatch = patch(
@@ -24,7 +25,7 @@ val skipTrashConfirmationPatch = patch(
 
     execute {
         // The first boolean parameter says that the user has already confirmed.
-        listOf(TrashOrDeleteEverywhereFingerprint, TrashSelectedMediaFingerprint).forEach {
+        listOf(OldAskBeforeTrashingFingerprint, NewAskBeforeTrashingFingerprint).forEach {
             it.method.addInstruction(0, "const/4 p3, 0x1")
         }
     }
