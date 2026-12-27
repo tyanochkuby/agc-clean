@@ -6,12 +6,12 @@ import org.w3c.dom.Element
 
 private const val PACKAGE = "com.agc.gcam96"
 private const val NEW_PACKAGE = "com.agc.gcam96clean"
-private const val LABEL = "AGC Clean"
+private const val LABEL = "Camera (Clean)"
 
 @Suppress("unused")
 val separateAppPatch = patch(
     name = "Install next to AGC",
-    description = "Installs as its own app named AGC Clean, so the original AGC can stay.",
+    description = "Installs as its own app named Camera (Clean), so the original AGC can stay.",
     default = true,
 ) {
     compatibleWith(AGC)
