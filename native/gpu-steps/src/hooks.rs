@@ -14,7 +14,7 @@ const PRIVATE_ANONYMOUS: i32 = 0x22;
 const JNI_VERSION_1_6: i32 = 0x0001_0006;
 /// Time to leave to the app for opening the camera.
 const LAUNCH: Duration = Duration::from_secs(1);
-/// All but resolve and the grey images: on the GPU those two lose photos in very fast series.
+/// All but resolve and the grey images: in a series, copying their images makes merging slower than on the CPU.
 const DEFAULT_STEPS: u32 = 39;
 const LENDING: u32 = 64;
 const CURVE: u32 = 32;

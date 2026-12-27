@@ -3,17 +3,19 @@ package app.agcclean.extension;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import com.google.android.apps.camera.ui.shutterbutton.ShutterButton;
+import java.util.ArrayDeque;
+import java.util.Queue;
 
 /**
- * Remembers one press of the shutter made while the app can't take a photo, and repeats it once the button is ready again.
+ * Remembers presses of the shutter made while the app can't take a photo, and repeats them one by one once the button is ready again.
  * ShutterButton calls `onTouch` for every touch, `remember` for a click it can't take, and `onReady` when it is switched on.
- * Only in photo mode. An old press is dropped, so no photo is taken unexpectedly.
+ * Only in photo mode. Old presses are dropped, so no photo is taken unexpectedly.
  */
 public final class QueuedPress {
     private static final long LONGEST_TAP_MS = 400;
     private static final long LONGEST_WAIT_MS = 2000;
 
-    private static long pressedAt;
+    private static final Queue<Long> pressTimes = new ArrayDeque<>();
     private static boolean readyAtTouch;
 
     /** A tap that was not ready at its start or its end is one that Android drops. Long presses and taps that slide off don't count. */
@@ -27,19 +29,21 @@ public final class QueuedPress {
 
     public static void remember(ShutterButton button) {
         if (!inPhotoMode(button)) return;
-        pressedAt = SystemClock.uptimeMillis();
+        pressTimes.add(SystemClock.uptimeMillis());
         onReady(button);
     }
 
     public static void onReady(ShutterButton button) {
-        if (pressedAt != 0) button.post(() -> repeat(button));
+        if (!pressTimes.isEmpty()) button.post(() -> repeat(button));
     }
 
     private static void repeat(ShutterButton button) {
-        if (!button.p() || pressedAt == 0) return;
-        long waited = SystemClock.uptimeMillis() - pressedAt;
-        pressedAt = 0;
-        if (waited <= LONGEST_WAIT_MS && button.hasWindowFocus() && inPhotoMode(button)) button.performClick();
+        long oldest = SystemClock.uptimeMillis() - LONGEST_WAIT_MS;
+        while (!pressTimes.isEmpty() && pressTimes.peek() < oldest) pressTimes.remove();
+        if (pressTimes.isEmpty() || !button.p()) return;
+        pressTimes.remove();
+        if (button.hasWindowFocus() && inPhotoMode(button)) button.performClick();
+        onReady(button);
     }
 
     private static boolean inPhotoMode(ShutterButton button) {

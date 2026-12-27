@@ -5,7 +5,11 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import org.w3c.dom.Element
 
 private const val TESTED_ON = "Only tested on a Pixel 9."
@@ -23,6 +27,62 @@ val missingImageFixPatch = patch(
         mutableClassDefBy("Lila;").methods.single { it.name == "d" && it.parameterTypes.size == 4 }.apply {
             addInstructions(0, "if-eqz p1, :no_image", ExternalLabel("no_image", instructions[3]))
         }
+    }
+}
+
+private const val HDR_CAPTURE = "Lldy;"
+
+/** Free frame buffers a new photo needs. Some of them are gone by the time it starts. */
+private const val FREE_BUFFERS = 8
+
+@Suppress("unused")
+val freeBuffersPatch = patch(
+    name = "No lost photos in quick series",
+    description = "Starts a photo only when there is room for its frames. Without this, a photo in a quick series can end up without frames and fail.",
+    default = true,
+) {
+    compatibleWith(AGC)
+
+    execute {
+        val capture = mutableClassDefBy(HDR_CAPTURE)
+        // Google's condition for the shutter, and enough room in the buffers this photo takes its frames from.
+        val isReady = ImmutableMethod(
+            HDR_CAPTURE, "isReady", emptyList(), "Loyd;", AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, null, null, MutableMethodImplementation(4),
+        ).toMutable().apply {
+            addInstructions(
+                0,
+                """
+                    iget-object v0, p0, $HDR_CAPTURE->b:Lkuc;
+                    invoke-interface { v0 }, Lkuc;->a()Loyd;
+                    move-result-object v0
+                    iget-object v1, p0, $HDR_CAPTURE->d:Lldx;
+                    iget-object v1, v1, Lldx;->b:Lljk;
+                    invoke-interface { v1 }, Lljk;->g()Lpgo;
+                    move-result-object v1
+                    invoke-interface { v1 }, Lpgo;->b()Loyd;
+                    move-result-object v1
+                    const/16 v2, $FREE_BUFFERS
+                    invoke-static { v2 }, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+                    move-result-object v2
+                    invoke-static { v1, v2 }, Loyi;->d(Loyd;Ljava/lang/Comparable;)Loyd;
+                    move-result-object v1
+                    filled-new-array { v0, v1 }, [Loyd;
+                    move-result-object v0
+                    invoke-static { v0 }, Loyi;->c([Loyd;)Loyd;
+                    move-result-object v0
+                    return-object v0
+                """,
+            )
+        }
+        capture.methods.add(isReady)
+        method(HDR_CAPTURE, "a").addInstructions(
+            0,
+            """
+                invoke-virtual { p0 }, $HDR_CAPTURE->isReady()Loyd;
+                move-result-object p0
+                return-object p0
+            """,
+        )
     }
 }
 

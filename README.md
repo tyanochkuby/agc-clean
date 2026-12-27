@@ -16,6 +16,7 @@ AGC is BigKaka's modification of Google's Pixel Camera. This project is not affi
 | Load a config at launch | Imports `Download/AGC.9.6/configs/Natural.agc` whenever that file changes. |
 | Silent when the phone is silent | Plays camera sounds only when the ringer is on. |
 | Remember an early shutter press | Takes a photo pressed too early as soon as the camera can, instead of ignoring the press. |
+| No lost photos in quick series | Starts a photo only when there is room for its frames. Without this, a photo in a quick series can end up without frames and fail. |
 | Fix crash in long series | Skips one photo when memory runs out, instead of closing the app and losing the queue. |
 | Faster series ⚡ | Merges 5 frames instead of up to 11 for photos taken within 3 seconds of the last one. Adds slight grain in dark areas. |
 | Finish photos on the GPU ⚡ | Moves the slowest processing steps from the CPU to the graphics chip. |
