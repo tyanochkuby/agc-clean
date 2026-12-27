@@ -1,0 +1,50 @@
+# AGC Clean
+
+Patches that make [AGC](https://www.celsoazevedo.com/files/android/google-camera/dev-BigKaka/) 9.6 look like the stock Pixel Camera again, and keep it fast in long photo series. For use with Morphe.
+
+AGC is BigKaka's modification of Google's Pixel Camera. This project is not affiliated with AGC, Google or Morphe, and contains none of their apps.
+
+> [!WARNING]
+> Use this at your own risk. It only works with **AGC 9.6.19 V5.0** (`com.agc.gcam96`), and it was developed for a **Pixel 9**. The patches marked with ⚡ replace parts of the camera's processing. They are on by default and fall back to the app's own code when they can, but nobody has tried them on other phones. If photos look wrong or the app closes, turn those off first.
+
+## Patches
+
+| Patch | What it does |
+|---|---|
+| Stock look | Removes AGC's buttons, its roughly 1,100 extra settings, filters, watermarks and the first-start advert. |
+| No contact with AGC's server | AGC sends device details to its own server at launch, and crash reports. This stops both, and the debug log. |
+| Load a config at launch | Imports `Download/AGC.9.6/configs/Natural.agc` whenever that file changes. |
+| Silent when the phone is silent | Plays camera sounds only when the ringer is on. |
+| Remember an early shutter press | Takes a photo pressed too early as soon as the camera can, instead of ignoring the press. |
+| Fix crash in long series | Skips one photo when memory runs out, instead of closing the app and losing the queue. |
+| Faster series ⚡ | Merges 5 frames instead of up to 11 for photos taken within 3 seconds of the last one. Adds slight grain in dark areas. |
+| Finish photos on the GPU ⚡ | Moves the slowest processing steps from the CPU to the graphics chip. |
+| Save photos as HEIC ⚡ | Saves smaller files faster with the phone's video encoder. Portraits stay JPEG. |
+| Install next to AGC | Installs as its own app named AGC Clean. |
+
+## Use
+
+1. Build the patches file, see below, and add it to Morphe Manager as a patch source.
+2. Patch the original AGC 9.6.19 V5.0 APK, package `com.agc.gcam96`.
+3. Choose the look: save any AGC 9.6 config as `Download/AGC.9.6/configs/Natural.agc` and allow the app "All files access". No config is included, because they belong to their authors. "Stock look" removes the menu for changing AGC's settings, so the config is the only way to change them.
+
+## Build
+
+Needs JDK 21 and the Android SDK. The Morphe build plugin downloads the rest.
+
+```sh
+./gradlew :patches:buildAndroid   # patches/build/libs/patches-*.mpp
+```
+
+The two native libraries are included in `patches/src/main/resources/native`. To rebuild them, install Android NDK 29 and Rust with the `aarch64-linux-android` target, then run `native/build.sh`.
+
+## Layout
+
+- `patches`: the changes to the app.
+- `extensions/camera`: Java code that the patches add. `stub` holds the app's own classes to compile against.
+- `native/series-frames`: merges fewer frames in a fast series.
+- `native/gpu-steps`: the finishing steps in OpenCL, and the hooks that put them in place of the app's own. Each hook checks the code it replaces and does nothing if it differs.
+
+## License
+
+[GPLv3](LICENSE), with the additional terms in [NOTICE](NOTICE).
