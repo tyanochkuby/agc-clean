@@ -171,10 +171,11 @@ unsafe fn refresh(at: usize) {
     }
 }
 
+/// Where the camera library's code starts. While loading it, Android first maps only the file's header, which isn't executable.
 fn library_base() -> Option<usize> {
     let maps = fs::read_to_string("/proc/self/maps").ok()?;
-    let line = maps.lines().find(|line| line.ends_with(LIBRARY) && line.split_whitespace().nth(2) == Some("00000000"))?;
-    usize::from_str_radix(line.split('-').next()?, 16).ok()
+    let is_code_start = |line: &&str| line.ends_with(LIBRARY) && matches!(line.split_whitespace().collect::<Vec<_>>()[..], [_, access, "00000000", ..] if access.contains('x'));
+    usize::from_str_radix(maps.lines().find(is_code_start)?.split('-').next()?, 16).ok()
 }
 
 pub fn property(name: &std::ffi::CStr) -> String {
