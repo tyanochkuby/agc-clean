@@ -1,13 +1,16 @@
-//! Lets merged photos wait while more are being taken, so that finishing them doesn't slow down the camera. Off by default.
-//! `setprop debug.agc.defer <n>` before the app starts lets up to n photos wait. Their pixels move to storage, which frees 75 MB of memory each.
+//! Lets merged photos wait while more are being taken, so that finishing them doesn't slow down the camera. The first photos of a series don't wait.
+//! `setprop debug.agc.defer <n>` before the app starts lets up to n photos wait, 24 by default. Their pixels move to storage, which frees 75 MB of memory each.
 //! If the app is closed, waiting photos are lost, as before.
 
-use std::{env, ffi::c_void, fs::{self, File}, io::Write, os::fd::AsRawFd, slice, sync::{LazyLock, Mutex}, thread, time::{Duration, Instant}};
+use std::{env, ffi::c_void, fs::{self, File}, io::Write, os::fd::AsRawFd, slice, sync::{atomic::{AtomicUsize, Ordering::SeqCst}, LazyLock, Mutex}, thread, time::{Duration, Instant}};
 
 use crate::{hooks::{log, mmap, property, READ_WRITE}, image::Image};
 
 /// Finishing continues when nothing has been merged for this long.
 const PAUSE: Duration = Duration::from_millis(1500);
+/// How many quick photos in a row are finished right away.
+const FINISHED_AT_ONCE: usize = 3;
+const DEFAULT_LIMIT: usize = 24;
 const PAGE: usize = 0x4000;
 const CHUNK: usize = 64 * PAGE;
 const PRIVATE: i32 = 2;
@@ -22,7 +25,9 @@ impl Photo {
     fn is_at(&self, host: *mut u8) -> bool { self.start == (host as usize & (usize::MAX >> 8)).next_multiple_of(PAGE) }
 }
 
-static LIMIT: LazyLock<usize> = LazyLock::new(|| property(c"debug.agc.defer").parse().unwrap_or(0));
+static LIMIT: LazyLock<usize> = LazyLock::new(|| property(c"debug.agc.defer").parse().unwrap_or(DEFAULT_LIMIT));
+/// Photos merged since the last pause.
+static SERIES: AtomicUsize = AtomicUsize::new(0);
 static PHOTOS: Mutex<Vec<Photo>> = Mutex::new(Vec::new());
 static LAST_MERGE: Mutex<Option<Instant>> = Mutex::new(None);
 
@@ -30,12 +35,19 @@ static LAST_MERGE: Mutex<Option<Instant>> = Mutex::new(None);
 pub fn merging() { *LAST_MERGE.lock().unwrap() = Some(Instant::now()) }
 
 /// Must run before a buffer gets a new merged photo.
-pub fn prepare(host: *mut u8) { merging(); bring_back(host) }
+pub fn prepare(host: *mut u8) {
+    if !is_shooting() { SERIES.store(0, SeqCst) }
+    SERIES.fetch_add(1, SeqCst);
+    merging();
+    bring_back(host)
+}
+
+fn is_shooting() -> bool { LAST_MERGE.lock().unwrap().is_some_and(|last| last.elapsed() < PAUSE) }
 
 /// Moves a merged photo to storage. Its pixels stay readable at the same address.
 pub unsafe fn put(photo: &Image) {
     merging();
-    if *LIMIT == 0 { return }
+    if *LIMIT == 0 || SERIES.load(SeqCst) <= FINISHED_AT_ONCE { return }
     let begin = Instant::now();
     let sides = slice::from_raw_parts(photo.sides, photo.dimensions as usize);
     let bytes = sides.iter().map(|side| side.extent as usize).product::<usize>() * photo.bits as usize / 8;
@@ -49,7 +61,7 @@ pub unsafe fn put(photo: &Image) {
 pub fn take(host: *mut u8) {
     if !PHOTOS.lock().unwrap().iter().any(|photo| photo.is_at(host)) { return }
     let begin = Instant::now();
-    while LAST_MERGE.lock().unwrap().is_some_and(|last| last.elapsed() < PAUSE) && PHOTOS.lock().unwrap().len() <= *LIMIT { thread::sleep(Duration::from_millis(30)) }
+    while is_shooting() && PHOTOS.lock().unwrap().len() <= *LIMIT { thread::sleep(Duration::from_millis(30)) }
     let waited = begin.elapsed();
     bring_back(host);
     log(&format!("waiting: finishing after {waited:.0?}, brought back in {:.0?}", begin.elapsed() - waited));

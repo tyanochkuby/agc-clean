@@ -33,7 +33,7 @@ val missingImageFixPatch = patch(
 private const val HDR_CAPTURE = "Lldy;"
 
 /** Free frame buffers a new photo needs. Some of them are gone by the time it starts. */
-private const val FREE_BUFFERS = 8
+private const val FREE_BUFFERS = 10
 
 @Suppress("unused")
 val freeBuffersPatch = patch(

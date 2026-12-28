@@ -1,11 +1,11 @@
 //! Starts merging the next photo while the previous one is still being resolved, its last and longest step on the processor.
-//! `setprop debug.agc.overlap 1` before the app starts turns it on.
+//! `setprop debug.agc.overlap 0` before the app starts turns it off.
 //!
 //! The camera library merges one photo at a time: its scheduler has one slot for "the photo being merged", one merge thread and one merge
 //! engine, whose buffers a second photo would overwrite. Here there are two threads and two engines, and the slot is free once the frames are combined.
 
 use crate::hooks::{library, log, overwrite, property, redirect, refresh, READ_WRITE_EXECUTE};
-use std::{alloc::{alloc_zeroed, Layout}, arch::naked_asm, cell::Cell, mem::transmute, ptr, sync::{atomic::{AtomicUsize, Ordering::SeqCst}, Mutex, OnceLock}};
+use std::{alloc::{alloc_zeroed, Layout}, arch::naked_asm, cell::Cell, mem::transmute, ptr, sync::{atomic::{AtomicUsize, Ordering::SeqCst}, Mutex, OnceLock}, time::Instant};
 
 const MERGE: usize = 0x32c_7110;
 const DISPATCH: usize = 0x32c_6e0c;
@@ -27,7 +27,7 @@ const MERGED: i32 = 3;
 
 /// The library's queue entry of a photo.
 #[repr(C)]
-struct Entry { id: i32, shot_id: i32, state: i32, _padding: i32, shot: usize, lock: usize, cancelled: bool }
+struct Entry { id: i32, _weight: f32, state: i32, _padding: i32, shot: usize, lock: usize, cancelled: bool }
 
 /// The start of the library's scheduler. `changes` wakes it up.
 #[repr(C)]
@@ -37,7 +37,7 @@ struct Scheduler { lock: usize, _entries: [usize; 3], merging: *mut Entry, _fini
 type Desk = Scheduler;
 
 #[derive(Clone, Copy)]
-struct Merge { scheduler: *mut Scheduler, entry: *mut Entry, engine: usize }
+struct Merge { scheduler: *mut Scheduler, entry: *mut Entry, engine: usize, start: Instant }
 // Only used while the photo is being merged, and its fields under the scheduler's lock.
 unsafe impl Send for Merge {}
 
@@ -57,7 +57,7 @@ thread_local! {
     static DRAWING: Cell<Option<Merge>> = const { Cell::new(None) };
 }
 
-pub fn is_on() -> bool { property(c"debug.agc.overlap") == "1" }
+pub fn is_on() -> bool { property(c"debug.agc.overlap") != "0" }
 
 /// Has to run before the camera opens, which is when the library creates its scheduler. Changes nothing unless all the code is as expected.
 pub fn install() {
@@ -97,10 +97,12 @@ unsafe extern "C" fn merge(scheduler: *mut Scheduler) {
     let lock = &raw mut (*scheduler).lock;
     let entry = with_lock(lock, || (*scheduler).merging);
     let mut desk = Desk { lock: 0, _entries: [0; 3], merging: entry, _finishing: ptr::null_mut(), _stopping: [0; 4], changes: 0 };
-    MERGES.lock().unwrap().push(Merge { scheduler, entry, engine: 0 });
+    let start = Instant::now();
+    MERGES.lock().unwrap().push(Merge { scheduler, entry, engine: 0, start });
     ENTRY.set(entry);
     original(&ORIGINAL_MERGE)(&mut desk);
     ENTRY.set(ptr::null_mut());
+    log(&format!("overlap: photo {} merged after {} ms", (*entry).id, start.elapsed().as_millis()));
     with_lock(lock, || {
         (*entry).state = MERGED;
         MERGES.lock().unwrap().retain(|merge| merge.entry != entry);
@@ -131,7 +133,6 @@ extern "C" fn pick_engine(own: usize) -> usize {
     let is_busy = merges.iter().any(|merge| merge.engine == own && merge.entry != entry);
     let engine = if is_busy { *SECOND_ENGINE.get_or_init(create_engine) } else { own };
     if let Some(merge) = merges.iter_mut().find(|merge| merge.entry == entry) { merge.engine = engine }
-    if is_busy { log("overlap: merging on the second engine") }
     engine
 }
 
@@ -153,7 +154,10 @@ unsafe extern "C" fn note_engine(job: usize) -> usize {
 
 /// All frames are combined, so the next photo can start.
 unsafe extern "C" fn finish_drawing(argument: usize) -> usize {
-    if let Some(Merge { scheduler, entry, .. }) = DRAWING.take() { with_lock(&raw mut (*scheduler).lock, || free_slot(scheduler, entry)) }
+    if let Some(Merge { scheduler, entry, start, .. }) = DRAWING.take() {
+        log(&format!("overlap: photo {} combined after {} ms", (*entry).id, start.elapsed().as_millis()));
+        with_lock(&raw mut (*scheduler).lock, || free_slot(scheduler, entry));
+    }
     argument
 }
 

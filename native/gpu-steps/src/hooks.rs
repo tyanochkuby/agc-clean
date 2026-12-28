@@ -1,7 +1,7 @@
 //! Redirects the camera library's finishing steps to `steps`.
 //! `setprop debug.agc.gpu <sum>` before the app starts picks the steps: 1 raw to YUV, 2 noise removal, 4 upsampling, 8 resolve, 16 grey images,
 //! 32 remembering the brightness curve (on the CPU), 64 using the app's memory without copying it, which
-//! needs 100 MB less but makes the steps slower. Default is 39, 0 turns everything off. `debug.agc.defer`: see `waiting`, `debug.agc.overlap`: see `overlap`.
+//! needs 100 MB less but makes the steps slower. Default is 47, 0 turns everything off. `debug.agc.defer`: see `waiting`, `debug.agc.overlap`: see `overlap`.
 
 use crate::{curve, finish::Finish, image::Image, overlap, steps, waiting};
 use std::{ffi::{c_char, c_void, CString}, fs, mem::transmute, panic::{catch_unwind, AssertUnwindSafe}, ptr, sync::{atomic::{AtomicUsize, Ordering::SeqCst}, Mutex}, thread, time::{Duration, Instant}};
@@ -14,8 +14,9 @@ const PRIVATE_ANONYMOUS: i32 = 0x22;
 const JNI_VERSION_1_6: i32 = 0x0001_0006;
 /// Time to leave to the app for opening the camera.
 const LAUNCH: Duration = Duration::from_secs(1);
-/// All but resolve and the grey images: in a series, copying their images makes merging slower than on the CPU.
-const DEFAULT_STEPS: u32 = 39;
+/// All but the grey images: in a series, copying them makes merging slower than on the CPU. Copying for resolve doesn't, because the next photo
+/// is merged meanwhile (`overlap`).
+const DEFAULT_STEPS: u32 = 47;
 /// `mallopt` option M_CACHE_SIZE_MAX. Android keeps freed blocks up to this size for about a second, so the next photo can reuse them.
 /// The camera library sets 32 MB, but a full image takes 75, and getting that much new memory takes longer than filling it.
 const LARGEST_KEPT_BLOCK: i32 = -201;
