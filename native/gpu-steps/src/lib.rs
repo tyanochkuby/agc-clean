@@ -15,6 +15,8 @@ mod hooks;
 #[cfg(target_os = "android")]
 mod curve;
 #[cfg(target_os = "android")]
+mod overlap;
+#[cfg(target_os = "android")]
 mod waiting;
 mod image;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]

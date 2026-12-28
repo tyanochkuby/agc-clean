@@ -1,14 +1,14 @@
 //! Redirects the camera library's finishing steps to `steps`.
 //! `setprop debug.agc.gpu <sum>` before the app starts picks the steps: 1 raw to YUV, 2 noise removal, 4 upsampling, 8 resolve, 16 grey images,
 //! 32 remembering the brightness curve (on the CPU), 64 using the app's memory without copying it, which
-//! needs 100 MB less but makes the steps slower. Default is 39, 0 turns everything off. `debug.agc.defer`: see `waiting`.
+//! needs 100 MB less but makes the steps slower. Default is 39, 0 turns everything off. `debug.agc.defer`: see `waiting`, `debug.agc.overlap`: see `overlap`.
 
-use crate::{curve, finish::Finish, image::Image, steps, waiting};
+use crate::{curve, finish::Finish, image::Image, overlap, steps, waiting};
 use std::{ffi::{c_char, c_void, CString}, fs, mem::transmute, panic::{catch_unwind, AssertUnwindSafe}, ptr, sync::{atomic::{AtomicUsize, Ordering::SeqCst}, Mutex}, thread, time::{Duration, Instant}};
 
 const LIBRARY: &str = "libgcastartup.so";
 const PAGE: usize = 0x4000;
-const READ_WRITE_EXECUTE: i32 = 7;
+pub const READ_WRITE_EXECUTE: i32 = 7;
 pub const READ_WRITE: i32 = 3;
 const PRIVATE_ANONYMOUS: i32 = 0x22;
 const JNI_VERSION_1_6: i32 = 0x0001_0006;
@@ -61,6 +61,7 @@ extern "C" {
 /// Called by Android when the app loads this library, which can be before the camera library is there.
 #[no_mangle]
 pub extern "C" fn JNI_OnLoad(_vm: *mut c_void, _reserved: *mut c_void) -> i32 {
+    if overlap::is_on() { let _ = thread::Builder::new().name("overlap".into()).spawn(overlap::install); }
     let switches = property(c"debug.agc.gpu").parse().unwrap_or(DEFAULT_STEPS);
     if switches != 0 { let _ = thread::Builder::new().name("gpusteps".into()).spawn(move || start(switches)); }
     JNI_VERSION_1_6
@@ -81,13 +82,10 @@ fn start(switches: u32) {
 
 /// Waits for the camera library, then redirects the chosen steps. They run the original as long as there is no GPU.
 pub fn redirect_steps(switches: u32) {
-    let base = loop {
-        if let Some(base) = library_base() { break base }
-        thread::sleep(Duration::from_millis(100));
-    };
+    let base = library();
     log(&format!("image memory reused: {}", unsafe { mallopt(LARGEST_KEPT_BLOCK, IMAGE_MEMORY) } == 1));
     for hook in HOOKS.iter().filter(|hook| hook.switch & switches != 0) {
-        log(&format!("{} redirected: {}", hook.name, unsafe { redirect(base + hook.address, hook) }));
+        log(&format!("{} redirected: {}", hook.name, unsafe { redirect(base + hook.address, hook.start, hook.replacement as usize, &hook.original) }));
     }
     if switches & CURVE != 0 { log(&format!("curve remembered: {}", unsafe { curve::install(base) })) }
 }
@@ -137,17 +135,17 @@ unsafe fn on_gpu<const N: usize>(arguments: &[u64; 10], f: [f32; 8]) -> bool {
     }
 }
 
-/// Sends calls of the function at `target` to the hook's replacement and keeps the original callable. Leaves unexpected code alone.
-unsafe fn redirect(target: usize, hook: &Hook) -> bool {
-    if ptr::read(target as *const [u32; 4]) != hook.start { return false }
+/// Sends calls of the function at `target` to `replacement` and keeps the `original` callable. Leaves code alone that doesn't begin with `start`.
+pub unsafe fn redirect(target: usize, start: [u32; 4], replacement: usize, original: &AtomicUsize) -> bool {
+    if ptr::read(target as *const [u32; 4]) != start { return false }
     let start_copy = mmap(ptr::null_mut(), PAGE, READ_WRITE_EXECUTE, PRIVATE_ANONYMOUS, -1, 0);
     if start_copy as isize == -1 { return false }
     let start_copy = start_copy as usize;
     ptr::copy_nonoverlapping(target as *const u8, start_copy as *mut u8, 16);
     ptr::copy_nonoverlapping(jump(target + 16).as_ptr(), (start_copy + 16) as *mut u8, 16);
     refresh(start_copy);
-    hook.original.store(start_copy, SeqCst);
-    let redirected = overwrite(target, &jump(hook.replacement as usize), READ_WRITE_EXECUTE);
+    original.store(start_copy, SeqCst);
+    let redirected = overwrite(target, &jump(replacement), READ_WRITE_EXECUTE);
     refresh(target);
     redirected
 }
@@ -171,9 +169,17 @@ fn jump(destination: usize) -> [u8; 16] {
 }
 
 /// Makes the processor see new code at `at`.
-unsafe fn refresh(at: usize) {
+pub unsafe fn refresh(at: usize) {
     for address in (at & !15..at + 32).step_by(16) {
         std::arch::asm!("dc cvau, {0}", "dsb ish", "ic ivau, {0}", "dsb ish", "isb", in(reg) address);
+    }
+}
+
+/// Waits for the camera library and returns where its code starts.
+pub fn library() -> usize {
+    loop {
+        if let Some(base) = library_base() { return base }
+        thread::sleep(Duration::from_millis(20));
     }
 }
 
