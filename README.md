@@ -20,12 +20,16 @@ AGC is BigKaka's modification of Google's Pixel Camera. This project is not affi
 | No lost photos in quick series | Starts a photo only when there is room for its frames. Without this, a photo in a quick series can end up without frames and fail. |
 | Fix crash in long series | Skips one photo when memory runs out, instead of closing the app and losing the queue. |
 | Faster series ⚡ | Merges 5 frames instead of up to 11 for photos taken within 3 seconds of the last one. Adds slight grain in dark areas. |
-| Finish photos on the GPU ⚡ | Moves the slowest processing steps from the CPU to the graphics chip, and reuses image memory between photos. Works best with 1-2 GB of free memory, see below. |
+| Finish photos on the GPU ⚡ | Moves the slowest processing steps from the CPU to the graphics chip, reuses image memory between photos, and starts on the next photo while the previous one is being finished. Works best with 1-2 GB of free memory, see below. |
 | Save photos as HEIC ⚡ | Saves smaller files faster with the phone's video encoder. Portraits stay JPEG. |
 | Preview of an unfinished photo | Lets the gallery show a photo that is still being processed, see below. |
 | Open photos from the lock screen | Opens photos you just took while the phone is locked. Google Photos keeps older ones hidden until you unlock. |
 | Quick access controls | Shows brightness and shadow sliders after a tap on the viewfinder. Google built this into 9.6 but kept it hidden. |
 | Install next to AGC | Installs as its own app named Camera (Clean). |
+
+### Long series
+
+From the fourth quick photo on, photos may wait to be finished until you stop shooting, so that the camera can keep taking new ones. After a long series, the last ones can take around 25 seconds to be saved. You can turn the screen off meanwhile, but don't swipe the camera away from the recent apps, because photos that are still waiting may be lost.
 
 ### Free memory
 
