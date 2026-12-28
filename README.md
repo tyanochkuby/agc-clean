@@ -14,6 +14,7 @@ AGC is BigKaka's modification of Google's Pixel Camera. This project is not affi
 | Stock look | Removes AGC's buttons, its roughly 1,100 extra settings, filters, watermarks and the first-start advert. |
 | No contact with AGC's server | AGC sends device details to its own server at launch, and crash reports. This stops both, and the debug log. |
 | Load a config at launch | Imports `Download/AGC.9.6/configs/Natural.agc` whenever that file changes. |
+| No frozen camera after a restart | After an update or a restart of the phone, the camera could open frozen and ignore the shutter. This handles the error that caused it. |
 | Silent when the phone is silent | Plays camera sounds only when the ringer is on. |
 | Remember an early shutter press | Takes a photo pressed too early as soon as the camera can, instead of ignoring the press. |
 | No lost photos in quick series | Starts a photo only when there is room for its frames. Without this, a photo in a quick series can end up without frames and fail. |
